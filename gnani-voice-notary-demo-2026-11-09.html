@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO — Hinglish Voice Notary Booking · Gnani Prisma + Timbre</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;margin:0;color:#1a1a1a;line-height:1.5}
+header{background:#12355b;color:#fff;padding:22px 18px}
+header h1{margin:0 0 6px;font-size:22px}
+header p{margin:0;opacity:.92}
+.banner{background:#fff3cd;padding:12px 18px;font-size:14px}
+.banner b{color:#7a5b00}
+section{padding:18px;max-width:720px;margin:0 auto}
+h2{color:#12355b;margin-top:26px;font-size:19px}
+h3{color:#12355b;margin-top:18px;font-size:16px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #bbb;border-radius:8px;font-size:16px;box-sizing:border-box}
+button{background:#12355b;color:#fff;border:0;padding:13px 18px;border-radius:8px;font-size:16px;width:100%;margin-top:12px;cursor:pointer}
+button.secondary{background:#fff;color:#12355b;border:2px solid #12355b}
+button.mic{background:#0b7a3e;font-size:18px;padding:16px 18px}
+button.mic.recording{background:#b00020}
+button:disabled{opacity:.55;cursor:not-allowed}
+.row{display:flex;gap:10px}
+.row button{flex:1}
+.card{border:1px solid #ddd;border-radius:10px;padding:14px;margin-top:12px;background:#fafafa}
+.card p{margin:6px 0}
+.confirm{background:#e6f4ea;border:1px solid #8bc49a;border-radius:10px;padding:16px;margin-top:16px;display:none}
+.status{font-size:14px;padding:10px 12px;border-radius:8px;margin-top:10px;display:none}
+.status.ok{background:#e6f4ea;border:1px solid #8bc49a;display:block}
+.status.warn{background:#fff3cd;border:1px solid #e0a800;display:block}
+.status.err{background:#fdecea;border:1px solid #e57373;display:block}
+.status.info{background:#e8f0fe;border:1px solid #8ab4f8;display:block}
+.muted{color:#555;font-size:14px}
+.small{font-size:13px;color:#555}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}
+.transcript{background:#fff;border:1px solid #bbb;border-radius:8px;padding:12px;min-height:56px;margin-top:10px;font-size:17px}
+.pill{display:inline-block;background:#12355b;color:#fff;border-radius:20px;padding:2px 10px;font-size:12px;margin-right:6px}
+.pill.gnani{background:#0b7a3e}
+.pill.fallback{background:#b26a00}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+th,td{border:1px solid #ddd;padding:8px;text-align:left}
+th{background:#f2f2f2}
+footer{background:#f2f2f2;padding:18px;text-align:center;font-size:14px;color:#555}
+code{background:#f2f2f2;padding:1px 5px;border-radius:4px}
+details{margin-top:10px}
+summary{cursor:pointer;font-weight:600;color:#12355b}
+</style>
+</head>
+<body>
+<div class="banner"><strong>DEMO / SIMULATION ONLY</strong> — synthetic data only. Nothing here sends a real email, SMS or WhatsApp, and no booking is real. The Gnani API key you paste stays <b>only on this device</b> (browser storage) and is sent <b>only to api.vachana.ai</b>. Never paste your key in chat, and never show it in the demo video.</div>
+<header>
+<h1>🎙️ Hinglish Voice Notary Booking — Demo</h1>
+<p>Built on Gnani.ai — <b>Prisma v2.5</b> (speech-to-text) + <b>Timbre v2.5</b> (text-to-speech). Speak a booking in Hinglish, the form fills itself, and the confirmation is spoken back in Hindi.</p>
+</header>
+
+<section>
+<h2>0 · Gnani API key (tumhara kaam — 2 minute)</h2>
+<p class="muted">Key banao: <b>app.gnani.ai/voice</b> → Gnani wali email se sign in karo (wahi email jis par challenge ka mail aaya tha) → API key banao. 5,000 free credits usi account me hain.</p>
+<label for="apiKey">Gnani API key</label>
+<input id="apiKey" type="password" placeholder="Key yahan paste karo — chat me kabhi mat bhejo" autocomplete="off">
+<div class="row">
+<button id="saveKeyBtn" class="secondary" type="button">Key save karo (sirf is device pe)</button>
+<button id="clearKeyBtn" class="secondary" type="button">Key hatao</button>
+</div>
+<div id="keyStatus" class="status info">Key abhi nahi daali — demo bina key ke bhi chalega, par usme Gnani ki jagah phone ka browser fallback bolega. Status me hamesha saaf likha rahega ki kaun bola.</div>
+<p class="small">Models: STT <code>prisma-v2.5</code> (default) · TTS <code>timbre-v2.5</code>, voice <code>Poorvi</code> (Hinglish) · Base URL <code>https://api.vachana.ai</code> · STT <code>POST /stt/v3</code> · TTS <code>POST /api/v1/tts/inference</code> · Header <code>X-API-Key-ID</code>. Docs: docs.gnani.ai.</p>
+
+<h2>1 · Bolke booking karo</h2>
+<p class="muted">Mic dabao aur Hinglish me bolo, jaise: <i>“Mujhe kal subah 10 baje notary booking chahiye, loan signing ke liye”</i> — phir ruk jao, recording khud band hogi (max 15 second).</p>
+<button id="micBtn" class="mic" type="button">🎙️ Mic dabao aur bolo</button>
+<div class="row">
+<button id="stopBtn" class="secondary" type="button" disabled>■ Roko</button>
+<button id="parseBtn" class="secondary" type="button" disabled>Form me bharo ↓</button>
+</div>
+<div id="recStatus" class="status info">Mic abhi band hai.</div>
+<p style="margin-top:14px"><span class="pill" id="sttSourcePill">STT: —</span><span id="sttSourceText" class="small">Abhi koi transcript nahi hai.</span></p>
+<div id="transcriptBox" class="transcript" aria-live="polite">Yahan tumhari baat text me aayegi…</div>
+<p class="small">Ya type karke bhi try karo:</p>
+<input id="typedText" placeholder="e.g. kal subah 10 baje loan signing booking karo">
+<div class="row"><button id="useTypedBtn" class="secondary" type="button">Ye text use karo</button></div>
+
+<h2>2 · Booking form</h2>
+<p class="muted">Voice se bhara hua form yahan dikhega — galat ho to haath se theek kar lo, phir “Request booking” dabao.</p>
+<form id="bookingForm">
+<label for="cname">Your name</label>
+<input id="cname" required placeholder="e.g. Maria Lopez">
+<label for="cphone">Phone or email</label>
+<input id="cphone" required placeholder="e.g. maria@example.com">
+<label for="cservice">Service needed</label>
+<select id="cservice">
+<option>Loan signing — purchase / refinance</option>
+<option>HELOC signing</option>
+<option>Remote online notarization (RON)</option>
+<option>General notarization</option>
+</select>
+<label for="cdate">Preferred date</label>
+<input id="cdate" type="date" required>
+<label for="ctime">Preferred time</label>
+<select id="ctime"><option>Morning (9–12)</option><option>Afternoon (12–4)</option><option>Evening (4–7)</option></select>
+<label for="cplace">Signing location</label>
+<input id="cplace" placeholder="e.g. Home in 60619, or title office">
+<button type="submit">Request booking</button>
+</form>
+
+<div class="confirm" id="confirmBox">
+<strong>✓ Booking request received — auto-confirmation</strong>
+<p id="confirmText"></p>
+<p class="muted">Demo me ye message sirf screen par dikhta hai. Real version me ye client ko email se ek minute me jata hai — notary ko haath se confirm nahi karna padta. Final time notary khud confirm karta hai.</p>
+<div class="row">
+<button id="speakBtn" type="button">🔊 Confirmation suno</button>
+</div>
+<p style="margin-top:10px"><span class="pill" id="ttsSourcePill">TTS: —</span><span id="ttsSourceText" class="small">Abhi kuch sunaya nahi gaya.</span></p>
+<div id="ttsStatus" class="status info">“Confirmation suno” dabao — key hai to Gnani Timbre bolega, nahi to phone ka browser fallback bolega (status me saaf likha rahega).</div>
+<audio id="ttsAudio" controls style="width:100%;margin-top:10px;display:none"></audio>
+</div>
+
+<h2>3 · Notary ko kya dikhega (bookings log)</h2>
+<p class="muted">Har request ek hi log me aati hai — koi DM miss nahi hota, diary me dobara type nahi karna padta.</p>
+<table id="logTable">
+<tr><th>Name</th><th>Service</th><th>Date · Time</th><th>Contact</th></tr>
+<tr><td colspan="4" class="muted" id="emptyRow">No bookings yet in this demo — submit the form to see one appear.</td></tr>
+</table>
+
+<h2>4 · Gnani connection test</h2>
+<p class="muted">Key daalne ke baad yahan check karo ki Gnani seedha browser se chal raha hai ya nahi. Agar browser CORS ki wajah se block kare to ye test wahi error dikhayega — us case me laptop par saath wala <code>gnani_api_test.py</code> chalao (wo server-side hai, CORS nahi lagta).</p>
+<div class="row">
+<button id="testTtsBtn" class="secondary" type="button">Test Timbre (TTS)</button>
+<button id="testSttBtn" class="secondary" type="button">Test Prisma (STT, last recording)</button>
+</div>
+<div id="testStatus" class="status info">Abhi test nahi hua.</div>
+
+<details>
+<summary>Ye demo kaise kaam karta hai (Gnani + fallback, imaandaari se)</summary>
+<div class="card">
+<p><b>Prisma STT:</b> Mic se WAV (16 kHz, mono) record hota hai → key hai to <code>POST https://api.vachana.ai/stt/v3</code> (multipart, <code>audio_file</code> + <code>language_code=hi-IN</code> + <code>format=transcribe</code>) → <code>transcript</code> wapas aata hai.</p>
+<p><b>Timbre TTS:</b> Confirmation text → key hai to <code>POST https://api.vachana.ai/api/v1/tts/inference</code> (JSON: <code>text, voice=Poorvi, model=timbre-v2.5, language=hi-en, audio_config={container: mp3}</code>) → MP3 audio bajta hai.</p>
+<p><b>Fallback (sirf tab jab Gnani na chale):</b> Live transcript ke liye phone ke browser ka SpeechRecognition (<code>hi-IN</code>) aur bolne ke liye browser ki <code>speechSynthesis</code>. Ye Gnani <b>nahi</b> hai — status pill me hamesha likha rahega ki transcript/awaaz kahan se aayi.</p>
+<p><b>Parsing:</b> “kal / aaj / parso”, weekday, aur “10 baje / subah / dopahar / shaam” jaise Hinglish words se date + time nikale jate hain. Service “loan / HELOC / remote / general” se pehchana jata hai.</p>
+<p><b>Data:</b> Sirf synthetic/demo data. Asli Chicago notary leads is demo me kabhi mat daalo.</p>
+</div>
+</details>
+
+<h2>5 · Real version kaise banega (₹0 tools)</h2>
+<p>Google Form (booking form) → Google Sheet (ye log, automatic) → Google Apps Script (free, same Google account — nayi row aate hi confirmation email bhejta hai). No Zapier, no monthly tool, no card. Notary ko sirf Google account chahiye; client ko kuch naya nahi chahiye.</p>
+<p><strong>Ye demo kya NAHI karta:</strong> auto-WhatsApp nahi bhejta, payment nahi leta, final time khud fix nahi karta — notary final time khud confirm karta hai.</p>
+</section>
+<footer>Demo prepared 2026-11-09 for Vyom — Gnani Great Indian AI Internship Challenge · Base: notary-booking-automation-demo-2026-11-05 · Models: Prisma v2.5 + Timbre v2.5 · Voice: Poorvi (Hinglish)</footer>
+
+<script>
+(function(){
+"use strict";
+var GNANI_BASE = "https://api.vachana.ai";
+var STT_URL = GNANI_BASE + "/stt/v3";
+var TTS_URL = GNANI_BASE + "/api/v1/tts/inference";
+var KEY_STORE = "gnani_api_key_v1";
+
+var $ = function(id){ return document.getElementById(id); };
+var keyInput = $("apiKey"), keyStatus = $("keyStatus");
+var micBtn = $("micBtn"), stopBtn = $("stopBtn"), parseBtn = $("parseBtn");
+var recStatus = $("recStatus"), transcriptBox = $("transcriptBox");
+var sttPill = $("sttSourcePill"), sttText = $("sttSourceText");
+var ttsPill = $("ttsSourcePill"), ttsText = $("ttsSourceText"), ttsStatus = $("ttsStatus"), ttsAudio = $("ttsAudio");
+var testStatus = $("testStatus");
+
+var savedKey = "";
+try { savedKey = localStorage.getItem(KEY_STORE) || ""; } catch(e) {}
+if (savedKey) { keyInput.value = savedKey; setKeyStatus("ok", "Key save hai is device pe (sirf is browser me). Gnani try hoga."); }
+else { setKeyStatus("info", "Key abhi nahi daali — demo bina key ke bhi chalega, par usme Gnani ki jagah phone ka browser fallback bolega. Status me hamesha saaf likha rahega ki kaun bola."); }
+
+function getKey(){ return (keyInput.value || "").trim(); }
+function setKeyStatus(kind, msg){ keyStatus.className = "status " + kind; keyStatus.textContent = msg; }
+function setRec(kind, msg){ recStatus.className = "status " + kind; recStatus.textContent = msg; }
+function setTest(kind, msg){ testStatus.className = "status " + kind; testStatus.textContent = msg; }
+function setTts(kind, msg){ ttsStatus.className = "status " + kind; ttsStatus.textContent = msg; }
+function setSttSource(kind, label, msg){
+  sttPill.textContent = "STT: " + label;
+  sttPill.className = "pill " + (kind === "gnani" ? "gnani" : kind === "fallback" ? "fallback" : "");
+  sttText.textContent = msg;
+}
+function setTtsSource(kind, label, msg){
+  ttsPill.textContent = "TTS: " + label;
+  ttsPill.className = "pill " + (kind === "gnani" ? "gnani" : kind === "fallback" ? "fallback" : "");
+  ttsText.textContent = msg;
+}
+function showTranscript(text){ transcriptBox.textContent = text; }
+
+$("saveKeyBtn").addEventListener("click", function(){
+  var k = getKey();
+  if (!k) { setKeyStatus("err", "Pehle key paste karo, phir save karo."); return; }
+  try { localStorage.setItem(KEY_STORE, k); } catch(e) {}
+  setKeyStatus("ok", "Key save ho gayi — sirf is device ke browser me. Chat me ya video me kabhi mat dikhana.");
+});
+$("clearKeyBtn").addEventListener("click", function(){
+  try { localStorage.removeItem(KEY_STORE); } catch(e) {}
+  keyInput.value = "";
+  setKeyStatus("info", "Key hata di. Ab demo browser fallback se chalega.");
+});
+
+/* ---------- Hinglish parsing ---------- */
+var HINDI_NUM = {ek:1, do:2, teen:3, chaar:4, char:4, paanch:5, panch:5, cheh:6, chhah:6, saat:7, aath:8, nau:9, das:10, gyarah:11, barah:12};
+var WEEKDAYS = {somvaar:1, somvar:1, monday:1, mangalvaar:2, mangalvar:2, tuesday:2, budhvaar:3, budhvar:3, wednesday:3, guruvaar:4, guruvar:4, thursday:4, shukravaar:5, shukravar:5, friday:5, shanivaar:6, shanivar:6, saturday:6, ravivaar:0, ravivar:0, sunday:0};
+function fmtDate(d){
+  var m = String(d.getMonth()+1); if (m.length < 2) m = "0" + m;
+  var day = String(d.getDate()); if (day.length < 2) day = "0" + day;
+  return d.getFullYear() + "-" + m + "-" + day;
+}
+function parseBooking(text){
+  var t = " " + (text || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ") + " ";
+  var today = new Date(); today.setHours(0,0,0,0);
+  var date = null, dateLabel = "";
+  var addDays = function(n){ var d = new Date(today); d.setDate(d.getDate()+n); return d; };
+  if (t.indexOf(" parso ") !== -1 || t.indexOf(" day after ") !== -1) { date = addDays(2); dateLabel = "parso"; }
+  else if (t.indexOf(" kal ") !== -1 || t.indexOf(" tomorrow ") !== -1) { date = addDays(1); dateLabel = "kal (tomorrow)"; }
+  else if (t.indexOf(" aaj ") !== -1 || t.indexOf(" today ") !== -1) { date = addDays(0); dateLabel = "aaj (today)"; }
+  else {
+    var wd = null;
+    for (var k in WEEKDAYS) { if (t.indexOf(" " + k + " ") !== -1) { wd = WEEKDAYS[k]; break; } }
+    if (wd !== null) {
+      var d2 = addDays(0); var diff = (wd - d2.getDay() + 7) % 7; if (diff === 0) diff = 7;
+      date = addDays(diff); dateLabel = "agle hafte wala din";
+    }
+  }
+  var hour = null;
+  var m = t.match(/(\d{1,2})\s*baje/);
+  if (m) { hour = parseInt(m[1], 10); }
+  else {
+    for (var w in HINDI_NUM) {
+      var mm = t.match(new RegExp("\\b" + w + "\\s*baje\\b"));
+      if (mm) { hour = HINDI_NUM[w]; break; }
+    }
+  }
+  var slot = "Morning (9–12)";
+  if (t.indexOf(" dopahar ") !== -1 || t.indexOf(" afternoon ") !== -1 || (hour !== null && hour >= 12 && hour < 16)) slot = "Afternoon (12–4)";
+  else if (t.indexOf(" shaam ") !== -1 || t.indexOf(" evening ") !== -1 || t.indexOf(" raat ") !== -1 || (hour !== null && hour >= 16)) slot = "Evening (4–7)";
+  else if (t.indexOf(" subah ") !== -1 || t.indexOf(" morning ") !== -1) slot = "Morning (9–12)";
+  var service = "General notarization";
+  if (t.indexOf(" heloc ") !== -1) service = "HELOC signing";
+  else if (t.indexOf(" loan ") !== -1 || t.indexOf(" refinance ") !== -1 || t.indexOf(" purchase ") !== -1) service = "Loan signing — purchase / refinance";
+  else if (t.indexOf(" remote ") !== -1 || t.indexOf(" online ") !== -1 || t.indexOf(" ron ") !== -1) service = "Remote online notarization (RON)";
+  return { date: date, dateLabel: dateLabel, hour: hour, slot: slot, service: service };
+}
+function fillFormFromTranscript(text){
+  var p = parseBooking(text);
+  if (p.date) { $("cdate").value = fmtDate(p.date); }
+  $("ctime").value = p.slot;
+  $("cservice").value = p.service;
+  var bits = [];
+  if (p.dateLabel) bits.push("date: " + p.dateLabel + " → " + (p.date ? fmtDate(p.date) : ""));
+  if (p.hour !== null) bits.push("time: " + p.hour + " baje");
+  bits.push("slot: " + p.slot);
+  bits.push("service: " + p.service);
+  setRec("ok", "Form bhar diya — " + bits.join(" · ") + ". Galat ho to haath se theek kar lo.");
+}
+
+/* ---------- Recording: WAV via Web Audio (Gnani accepts WAV) ---------- */
+var audioCtx = null, mediaStream = null, processor = null, sourceNode = null;
+var chunks = [], recording = false, recStart = null, recTimer = null;
+var recognition = null, liveText = "", lastWavBlob = null, lastTranscript = "";
+
+function encodeWav(samples, sampleRate){
+  var buf = new ArrayBuffer(44 + samples.length * 2);
+  var v = new DataView(buf);
+  function wstr(off, s){ for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+  wstr(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); wstr(8, "WAVE");
+  wstr(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wstr(36, "data"); v.setUint32(40, samples.length * 2, true);
+  for (var i = 0; i < samples.length; i++) {
+    var s = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return new Blob([buf], {type: "audio/wav"});
+}
+function downsample(buffer, inRate, outRate){
+  if (outRate === inRate) return buffer;
+  var ratio = inRate / outRate, len = Math.floor(buffer.length / ratio), out = new Float32Array(len);
+  for (var i = 0; i < len; i++) out[i] = buffer[Math.floor(i * ratio)];
+  return out;
+}
+
+function startLiveRecognition(){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  try {
+    recognition = new SR();
+    recognition.lang = "hi-IN";
+    recognition.interimResults = true;
+    recognition.continuous = true;
+    recognition.onresult = function(e){
+      var txt = "";
+      for (var i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript + " ";
+      liveText = txt.trim();
+      if (liveText) showTranscript(liveText + " …");
+    };
+    recognition.onerror = function(){ /* live text is best-effort only; Gnani is the source of truth */ };
+    recognition.start();
+  } catch(e) { recognition = null; }
+}
+function stopLiveRecognition(){ try { if (recognition) recognition.stop(); } catch(e) {} recognition = null; }
+
+async function startRecording(){
+  if (recording) return;
+  var key = getKey();
+  liveText = ""; lastTranscript = "";
+  chunks = [];
+  setRec("info", "Mic on ho raha hai… bolo, 15 second me khud band hoga.");
+  micBtn.disabled = true; stopBtn.disabled = false; parseBtn.disabled = true;
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch(e) {
+    setRec("err", "Mic nahi khula: " + (e && e.message ? e.message : e) + ". Browser ko mic permission do, phir dobara try karo.");
+    micBtn.disabled = false; stopBtn.disabled = true; return;
+  }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+  } catch(e) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+  processor = audioCtx.createScriptProcessor(4096, 1, 1);
+  processor.onaudioprocess = function(e){
+    var input = e.inputBuffer.getChannelData(0);
+    chunks.push(new Float32Array(input));
+  };
+  sourceNode.connect(processor);
+  processor.connect(audioCtx.destination);
+  recording = true; recStart = Date.now();
+  micBtn.classList.add("recording"); micBtn.textContent = "● Record ho raha hai… bolo";
+  startLiveRecognition();
+  setRec("info", "Sun raha hun… bolo. (Gnani key " + (key ? "daali hui hai — transcript Gnani Prisma se aayega." : "nahi daali — transcript phone ke browser se aayega, Gnani se nahi.") + ")");
+  recTimer = setTimeout(stopRecording, 15000);
+}
+async function stopRecording(){
+  if (!recording) return;
+  clearTimeout(recTimer);
+  recording = false;
+  stopLiveRecognition();
+  micBtn.classList.remove("recording"); micBtn.textContent = "🎙️ Mic dabao aur bolo";
+  micBtn.disabled = false; stopBtn.disabled = true;
+  setRec("info", "Recording band — transcript ban raha hai…");
+  var sampleRate = audioCtx ? audioCtx.sampleRate : 16000;
+  try { if (processor) processor.disconnect(); if (sourceNode) sourceNode.disconnect(); } catch(e) {}
+  try { if (audioCtx) await audioCtx.close(); } catch(e) {}
+  try { if (mediaStream) mediaStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e) {}
+  var total = 0; chunks.forEach(function(c){ total += c.length; });
+  var merged = new Float32Array(total), off = 0;
+  chunks.forEach(function(c){ merged.set(c, off); off += c.length; });
+  var down = downsample(merged, sampleRate, 16000);
+  lastWavBlob = encodeWav(down, 16000);
+  var key = getKey();
+  if (key) { await transcribeWithGnani(lastWavBlob, key); }
+  else {
+    if (liveText) {
+      lastTranscript = liveText;
+      showTranscript(liveText);
+      setSttSource("fallback", "Browser (fallback)", "Gnani key nahi daali, isliye ye transcript phone ke browser ka hai — Gnani Prisma ka nahi. Key daalo to agla transcript Gnani se aayega.");
+      setRec("warn", "Transcript browser se aaya hai (Gnani key nahi hai). Key daal ke dobara bolo to Gnani Prisma se aayega.");
+    } else {
+      showTranscript("(Kuch sunai nahi diya — dobara bolo, ya neeche type karo.)");
+      setSttSource("fallback", "Browser (fallback)", "Koi live transcript nahi mila. Chrome me mic + SpeechRecognition chahiye.");
+      setRec("warn", "Kuch sunai nahi diya. Mic permission check karo, ya type karke try karo.");
+    }
+  }
+  parseBtn.disabled = false;
+}
+async function transcribeWithGnani(wavBlob, key){
+  setRec("info", "Gnani Prisma ko bhej raha hun… (POST api.vachana.ai/stt/v3)");
+  try {
+    var fd = new FormData();
+    fd.append("audio_file", wavBlob, "recording.wav");
+    fd.append("language_code", "hi-IN");
+    fd.append("format", "transcribe");
+    var res = await fetch(STT_URL, { method: "POST", headers: { "X-API-Key-ID": key }, body: fd });
+    var data = null;
+    try { data = await res.json(); } catch(e) {}
+    if (!res.ok) {
+      var msg = (data && (data.detail && data.detail.message || data.message)) || ("HTTP " + res.status);
+      throw new Error(msg + " (HTTP " + res.status + ")");
+    }
+    var t = (data && data.transcript) || "";
+    if (!t) {
+      if (liveText) {
+        lastTranscript = liveText; showTranscript(liveText);
+        setSttSource("fallback", "Browser (fallback)", "Gnani ne khaali transcript diya — isliye live browser text dikhaya hai.");
+        setRec("warn", "Gnani ne khaali transcript diya. Browser wala text dikhaya hai.");
+      } else {
+        showTranscript("(Gnani ne khaali transcript diya — dobara bolo.)");
+        setRec("warn", "Gnani ne khaali transcript diya.");
+      }
+      return;
+    }
+    lastTranscript = t; showTranscript(t);
+    setSttSource("gnani", "Gnani Prisma v2.5", "Ye transcript Gnani Prisma v2.5 se aaya hai. Model: " + ((data && data.model) || "prisma-v2.5") + ".");
+    setRec("ok", "Gnani Prisma se transcript mil gaya. Ab “Form me bharo” dabao.");
+  } catch(e) {
+    var em = (e && e.message) || String(e);
+    if (liveText) {
+      lastTranscript = liveText; showTranscript(liveText);
+      setSttSource("fallback", "Browser (fallback)", "Gnani call fail hui (" + em + ") — isliye browser wala live text dikhaya hai. Key / CORS / network check karo.");
+      setRec("err", "Gnani STT fail: " + em + ". Browser wala text dikhaya hai — ye Gnani ka nahi hai.");
+    } else {
+      showTranscript("(Gnani STT fail hui: " + em + " — dobara bolo ya type karo.)");
+      setSttSource("fallback", "Browser (fallback)", "Gnani STT fail: " + em);
+      setRec("err", "Gnani STT fail: " + em + ". Ho sakta hai key galat ho, credits khatm hon, ya browser CORS block kar raha ho — tab laptop par gnani_api_test.py chalao.");
+    }
+  }
+}
+micBtn.addEventListener("click", startRecording);
+stopBtn.addEventListener("click", stopRecording);
+parseBtn.addEventListener("click", function(){
+  var text = lastTranscript || transcriptBox.textContent || "";
+  if (!text || text.indexOf("Yahan tumhari") === 0) { setRec("warn", "Pehle bolo ya type karo, phir form bharo."); return; }
+  fillFormFromTranscript(text);
+});
+$("useTypedBtn").addEventListener("click", function(){
+  var text = ($("typedText").value || "").trim();
+  if (!text) { setRec("warn", "Pehle upar wale box me likho, phir “Ye text use karo” dabao."); return; }
+  lastTranscript = text; showTranscript(text);
+  setSttSource("fallback", "Typed (fallback)", "Ye text tumne type kiya hai — ye Gnani transcript nahi hai.");
+  parseBtn.disabled = false;
+  fillFormFromTranscript(text);
+});
+
+/* ---------- Booking form ---------- */
+$("bookingForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var name = $("cname").value.trim();
+  var contact = $("cphone").value.trim();
+  var service = $("cservice").value;
+  var date = $("cdate").value;
+  var time = $("ctime").value;
+  var place = $("cplace").value.trim() || "—";
+  if (!name || !contact || !date) { alert("Name, phone/email aur date bharna zaroori hai."); return; }
+  $("confirmText").textContent =
+    "Hi " + name + ", thanks — your " + service.toLowerCase() + " request for " + date + " (" + time + ") at " + place + " is received. The notary will confirm the final time shortly. No action needed from you.";
+  $("confirmBox").style.display = "block";
+  var empty = $("emptyRow"); if (empty) empty.parentElement.remove();
+  var row = $("logTable").insertRow(-1);
+  row.insertCell(0).textContent = name;
+  row.insertCell(1).textContent = service;
+  row.insertCell(2).textContent = date + " · " + time;
+  row.insertCell(3).textContent = contact;
+  $("confirmBox").scrollIntoView({ behavior: "smooth" });
+  setTts("info", "Booking mil gayi. Ab “Confirmation suno” dabao — key hai to Gnani Timbre bolega.");
+});
+
+/* ---------- Timbre TTS ---------- */
+function confirmationSpeechText(){
+  var name = ($("cname").value || "customer").trim();
+  var service = $("cservice").value;
+  var date = $("cdate").value || "aapki pasand ki date";
+  var time = $("ctime").value;
+  return "Namaste " + name + ". Aapki " + service + " ki booking " + date + ", " + time + " ke liye mil gayi hai. Notary jald hi final time confirm karenge. Dhanyavaad.";
+}
+async function speakWithGnani(text, key){
+  var body = { text: text, voice: "Poorvi", model: "timbre-v2.5", language: "hi-en", audio_config: { container: "mp3" } };
+  var res = await fetch(TTS_URL, { method: "POST", headers: { "X-API-Key-ID": key, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    var errText = ""; try { errText = await res.text(); } catch(e) {}
+    throw new Error("HTTP " + res.status + (errText ? " — " + errText.slice(0, 200) : ""));
+  }
+  var blob = await res.blob();
+  var url = URL.createObjectURL(blob);
+  ttsAudio.src = url; ttsAudio.style.display = "block";
+  await ttsAudio.play();
+  return true;
+}
+function speakWithBrowser(text){
+  return new Promise(function(resolve){
+    try {
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "hi-IN"; u.rate = 1;
+      u.onend = function(){ resolve(true); };
+      u.onerror = function(){ resolve(false); };
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+      setTimeout(function(){ resolve(true); }, Math.max(4000, text.length * 120));
+    } catch(e) { resolve(false); }
+  });
+}
+$("speakBtn").addEventListener("click", async function(){
+  var text = confirmationSpeechText();
+  var key = getKey();
+  if (key) {
+    setTts("info", "Gnani Timbre ko bhej raha hun… (POST api.vachana.ai/api/v1/tts/inference, voice Poorvi)");
+    try {
+      await speakWithGnani(text, key);
+      setTtsSource("gnani", "Gnani Timbre v2.5", "Ye awaaz Gnani Timbre v2.5 (voice Poorvi, Hinglish) se aayi hai.");
+      setTts("ok", "Gnani Timbre bol raha hai — suno.");
+      return;
+    } catch(e) {
+      setTts("err", "Gnani TTS fail: " + ((e && e.message) || e) + ". Ab browser fallback se suna raha hun — ye Gnani ki awaaz nahi hai.");
+    }
+  } else {
+    setTts("warn", "Key nahi daali — browser fallback se suna raha hun. Ye Gnani Timbre ki awaaz nahi hai.");
+  }
+  var ok = await speakWithBrowser(text);
+  if (ok) setTtsSource("fallback", "Browser (fallback)", "Ye awaaz phone ke browser ki hai — Gnani Timbre ki nahi. Key daalo to agla confirmation Gnani se bolega.");
+  else setTts("err", "Browser bhi nahi bola — phone ki TTS settings check karo.");
+});
+
+/* ---------- Connection tests ---------- */
+$("testTtsBtn").addEventListener("click", async function(){
+  var key = getKey();
+  if (!key) { setTest("warn", "Pehle key daalo, phir test karo."); return; }
+  setTest("info", "Timbre test ho raha hai…");
+  try {
+    await speakWithGnani("Namaste. Ye Gnani Timbre ka test hai. Aapki booking mil gayi hai.", key);
+    setTtsSource("gnani", "Gnani Timbre v2.5", "Test pass — ye awaaz Gnani Timbre v2.5 se aayi hai.");
+    setTest("ok", "Timbre test PASS — Gnani seedha browser se chal raha hai. Video me yehi awaaz use karo.");
+  } catch(e) {
+    setTest("err", "Timbre test FAIL: " + ((e && e.message) || e) + ". Key / credits check karo; agar CORS error hai to laptop par gnani_api_test.py chalao.");
+  }
+});
+$("testSttBtn").addEventListener("click", async function(){
+  var key = getKey();
+  if (!key) { setTest("warn", "Pehle key daalo, phir test karo."); return; }
+  if (!lastWavBlob) { setTest("warn", "Pehle mic se kuch bolo (recording chahiye), phir ye test dabao."); return; }
+  setTest("info", "Prisma test ho raha hai — last recording bhej raha hun…");
+  await transcribeWithGnani(lastWavBlob, key);
+  setTest("info", "STT test ka result upar transcript box + status me dekho.");
+});
+})();
+</script>
+</body>
+</html>
